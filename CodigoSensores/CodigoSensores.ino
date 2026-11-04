@@ -33,16 +33,16 @@ const char* TOPIC_LUZ_UV = "planta/esp32/luzUV";
 //led
 #define LEDPIN
 //humedad suelo(pin analogico)
-#define YL69PIN 34
+#define YL69_PIN 34
 //uv
-#define LUZUV
+#define LUZUV 35
 //luz
-#define LDR 32
+#define LDR_PIN 32
 //dht11
 #define DHTPIN 4
 #define DHTTYPE DHT11
 
-DHT dht(DHTPIN, DHTTYPE);
+DHT dht11(DHTPIN, DHTTYPE);
 
 WiFiClient wifiClient;
 PubSubClient mqttClient(wifiClient);
@@ -199,4 +199,53 @@ void loop() {
 
     publicarSensores();
   }
+}
+
+float SensorUv(){
+  int sensor_value = analogRead(luzUv);
+  float porcentaje_humedad = sensor_value * 100.0 / 4095.0;
+  Serial.print ("Porcentaje de humedad: ");
+  Serial.println (porcentaje_humedad);
+  return porcentaje_humedad
+}
+
+float SensorHumedadAmbiente (){
+  float humedadAmb = dht11.readHumidity();
+  Serial.print("Nivel de humedad en ambiente: ");
+  Serial.println(humedadAmb);
+  return humedadAmb
+}
+
+float SensorTempAmbiente(){
+  float temperatura = dht11.readTemperature();
+  Serial.print("Nivel de temperatura en ambiente: ");
+  Serial.println(temperatura);
+  return temperatura
+}
+
+float SensorLDR(){
+  int lectura_pin = analogRead(LDR_PIN);
+  luz = (lectura/4095)*100; 
+  Serial.print("Nivel de luz: ");
+  Serial.println(luz);
+}
+
+float SensorHumedadSuelo(){
+  int lectura = analogRead(YL69_PIN);
+
+  int porcentaje = map(
+    lectura,
+    valorSeco,
+    valorHumedo,
+    0,
+    100
+  );
+
+  porcentaje = constrain(porcentaje, 0, 100);
+
+  Serial.print("Humedad del suelo: ");
+  Serial.print(porcentaje);
+  Serial.println("%");
+
+  return porcentaje
 }
