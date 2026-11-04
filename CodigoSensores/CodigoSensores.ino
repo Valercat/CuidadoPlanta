@@ -31,7 +31,7 @@ const char* TOPIC_LUZ_UV = "planta/esp32/luzUV";
 // ======================================================
 
 //led
-#define LEDPIN
+#define LEDPIN 33
 //humedad suelo(pin analogico)
 #define YL69_PIN 34
 //uv
@@ -128,9 +128,9 @@ void conectarMQTT() {
 
 void publicarSensores() {
 
-  temperatura = dht.readTemperature();
-  humedad = dht.readHumidity();
-  lectura = analogRead(LDR);
+  float temperatura = dht11.readTemperature();
+  float humedad = dht11.readHumidity();
+  float lectura = analogRead(LDR_PIN);
   luz = (lectura/4095)*100; 
 
   if (isnan(temperatura) || isnan(humedad)) {
@@ -162,11 +162,11 @@ void publicarSensores() {
 
 void setup() {
 
-  Serial.begin(115200);
+  Serial.begin(9600);
   t=millis();
 
   pinMode(32,OUTPUT);
-  dht.begin();
+  dht11.begin();
 
   conectarWiFi();
 
@@ -202,25 +202,25 @@ void loop() {
 }
 
 float SensorUv(){
-  int sensor_value = analogRead(luzUv);
+  int sensor_value = analogRead(luzUV);
   float porcentaje_humedad = sensor_value * 100.0 / 4095.0;
   Serial.print ("Porcentaje de humedad: ");
   Serial.println (porcentaje_humedad);
-  return porcentaje_humedad
+  return porcentaje_humedad;
 }
 
 float SensorHumedadAmbiente (){
   float humedadAmb = dht11.readHumidity();
   Serial.print("Nivel de humedad en ambiente: ");
   Serial.println(humedadAmb);
-  return humedadAmb
+  return humedadAmb;
 }
 
 float SensorTempAmbiente(){
   float temperatura = dht11.readTemperature();
   Serial.print("Nivel de temperatura en ambiente: ");
   Serial.println(temperatura);
-  return temperatura
+  return temperatura;
 }
 
 float SensorLDR(){
@@ -232,7 +232,8 @@ float SensorLDR(){
 
 float SensorHumedadSuelo(){
   int lectura = analogRead(YL69_PIN);
-
+  int valorSeco = 3500;
+  int valorHumedo = 1200;
   int porcentaje = map(
     lectura,
     valorSeco,
@@ -247,5 +248,5 @@ float SensorHumedadSuelo(){
   Serial.print(porcentaje);
   Serial.println("%");
 
-  return porcentaje
+  return porcentaje;
 }
