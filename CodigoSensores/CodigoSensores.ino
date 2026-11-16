@@ -30,10 +30,12 @@ const char* TOPIC_LUZ_UV = "planta/esp32/luzUV";
 // CONFIGURACIÓN DE SENSORES
 // ======================================================
 
-//led
-#define LEDPIN 32
+//LDR
+#define LEDPIN_R 33
+#define LEDPIN_G 25
+#define LEDPIN_B 26
 //humedad suelo(pin analogico)
-#define YL69_PIN 33
+#define YL69_PIN 32
 //uv
 #define LUZUV 34
 //luz
@@ -66,8 +68,8 @@ float lectura = 0;
 
 
 // ========== UMBRALES Y CONFIGURACIÓN ==========
-const int valorSeco = 3500;
-const int valorHumedo = 1200;
+const int valorSeco = 3350;
+const int valorHumedo = 1590;
 
 float SensorTempAmbiente();
 float SensorHumedadAmbiente();
@@ -160,9 +162,9 @@ void publicarSensores() {
 
   mqttClient.publish("planta/esp32/temperatura", temp);
   mqttClient.publish("planta/esp32/humedadAmbiente", hum);
-  mqttClient.publish("plata/esp32/luz", l);
+  mqttClient.publish("planta/esp32/luz", l);
   mqttClient.publish("planta/esp32/humedadSuelo", humSuelo);
-  mqttClient.publish("plata/esp32/luzUV", uv);
+  mqttClient.publish("planta/esp32/luzUV", uv);
 
 }
 
@@ -170,7 +172,9 @@ void setup() {
 
   Serial.begin(9600);
 
-  pinMode(32, OUTPUT);
+  pinMode(33, OUTPUT);
+  pinMode(25, OUTPUT);
+  pinMode(26, OUTPUT);
   dht11.begin();
 
  // conectarWiFi();
