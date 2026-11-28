@@ -30,19 +30,21 @@ const char* TOPIC_LUZ_UV = "planta/esp32/luzUV";
 // CONFIGURACIÓN DE SENSORES
 // ======================================================
 
-//led
-#define LEDPIN
+//LDR
+#define LEDPIN_R 33
+#define LEDPIN_G 25
+#define LEDPIN_B 26
 //humedad suelo(pin analogico)
-#define YL69PIN 34
+#define YL69_PIN 32
 //uv
-#define LUZUV
+#define LUZUV 34
 //luz
-#define LDR 32
+#define LDR_PIN 35
 //dht11
 #define DHTPIN 4
 #define DHTTYPE DHT11
 
-DHT dht(DHTPIN, DHTTYPE);
+DHT dht11(DHTPIN, DHTTYPE);
 
 WiFiClient wifiClient;
 PubSubClient mqttClient(wifiClient);
@@ -52,6 +54,10 @@ const unsigned long INTERVALO_ENVIO = 2000;
 
 unsigned long ultimoEnvio = 0;
 
+//milis
+//millis()-tiempo >= duración deseada
+unsigned long t = 0;
+
 //variables
 float temperatura = 0;
 float humedadAmb = 0;
@@ -59,19 +65,17 @@ float luz = 0;
 float luzUV = 0;
 float humedadSuelo = 0;
 float lectura = 0;
-//milis
-//millis()-tiempo >= duración deseada
-unsigned long t; 
+
 
 // ========== UMBRALES Y CONFIGURACIÓN ==========
-const int SOIL_DRY_THRESHOLD = 40;      // Porcentaje: por debajo de esto está seco
-const int SOIL_WET_THRESHOLD = 70;      // Porcentaje: por encima de esto está húmedo
-const float TEMP_MIN = 15.0;            // Temperatura mínima ideal (°C)
-const float TEMP_MAX = 30.0;            // Temperatura máxima ideal (°C)
-const float HUMIDITY_MIN = 40.0;        // Humedad ambiente mínima ideal (%)
-const float HUMIDITY_MAX = 80.0;        // Humedad ambiente máxima ideal (%)
-const unsigned long PUMP_TIME = 5000;   // Tiempo de riego (5 segundos)
-const unsigned long READ_INTERVAL = 2000; // Intervalo de lectura de sensores (2 segundos)
+const int valorSeco = 3350;
+const int valorHumedo = 1590;
+
+float SensorTempAmbiente();
+float SensorHumedadAmbiente();
+float SensorLDR();
+float SensorHumedadSuelo();
+float SensorUv();
 
 void conectarWiFi() {
 
@@ -80,9 +84,10 @@ void conectarWiFi() {
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
   while (WiFi.status() != WL_CONNECTED) {
-    
-    if(millis()-t >= 500){
-    Serial.print(".");
+
+    if (millis() - t >= 500) {
+      t=millis();
+      Serial.print(".");
     }
   }
 
@@ -96,31 +101,29 @@ void conectarWiFi() {
 void conectarMQTT() {
 
   while (!mqttClient.connected()) {
-    if(millis()-t>=2000){
-    Serial.print("Conectando a Mosquitto...");
+    if (millis() - t >= 2000) {
+      t = millis();
+      Serial.print("Conectando a Mosquitto...");
 
-    // Crear un Client ID diferente para este ESP32.
-    String clientId = "ESP32-";
-    clientId += String(
-      (uint32_t)(ESP.getEfuseMac() & 0xFFFFFFFF),
-      HEX
-    );
+      // Crear un Client ID diferente para este ESP32.
+      String clientId = "ESP32-";
+      clientId += String(
+        (uint32_t)(ESP.getEfuseMac() & 0xFFFFFFFF),
+        HEX);
 
-    if (mqttClient.connect(clientId.c_str())) {
+      if (mqttClient.connect(clientId.c_str())) {
 
-      Serial.println(" conectado");
+        Serial.println(" conectado");
 
-    } else {
+      } else {
 
-      Serial.print(" error, rc=");
-      Serial.print(mqttClient.state());
-      Serial.println(". Reintentando en 2 segundos...");
-
-    }
+        Serial.print(" error, rc=");
+        Serial.print(mqttClient.state());
+        Serial.println(". Reintentando en 2 segundos...");
+      }
     }
   }
 }
-
 
 // ======================================================
 // LEER Y PUBLICAR SENSORES
@@ -128,75 +131,132 @@ void conectarMQTT() {
 
 void publicarSensores() {
 
-  temperatura = dht.readTemperature();
-  humedad = dht.readHumidity();
-  lectura = analogRead(LDR);
-  luz = (lectura/4095)*100; 
+  //Asignacion de datos de sensores a variables
+  float temperaturaAmb = SensorTempAmbiente();
+  float humedadAmb = SensorHumedadAmbiente();
+  float luz = SensorLDR();
+  float humedadSuelo = SensorHumedadSuelo();
+  float luzUv = SensorUv();
 
-  if (isnan(temperatura) || isnan(humedad)) {
-    Serial.println("Error en los datos del sensor DHT11");
-    return;
-  }
+  Serial.println(temperaturaAmb);
+  Serial.println(humedadAmb);
+  Serial.println(luz);
+  Serial.println(humedadSuelo);
+  Serial.println(luzUv);
+  digitalWrite(LEDPIN, HIGH);
+  Serial.println(analogRead(LUZUV));
+
+  //Variables a las que se les asignara el dato de cada sensor
   char temp[10];
   char hum[10];
   char l[10];
+  char humSuelo[10];
+  char uv[10];
 
-  dtostrf(temperatura, 6, 2, temp);
-  dtostrf(humedad, 6, 2, hum);
+  //Funciones para transformar los datos de float a string
+  dtostrf(temperaturaAmb, 6, 2, temp);
+  dtostrf(humedadAmb, 6, 2, hum);
   dtostrf(luz, 6, 2, l);
-    
+  dtostrf(humedadSuelo, 6, 2, humSuelo);
+  dtostrf(luzUv, 6, 2, uv);
+
   mqttClient.publish("planta/esp32/temperatura", temp);
-  mqttClient.publish("planta/esp32/humedadAmb", hum);
-  mqttClient.publish("plata/esp32/luz", l);
-  
-  Serial.print("Temperatura: ");
-  Serial.println(temperatura);
-  Serial.print("Humedad: ");
-  Serial.print(humedad);
-  Serial.println("%");
-  Serial.print("luz: ");
-  Serial.print(luz);
-  Serial.println("%");
+  mqttClient.publish("planta/esp32/humedadAmbiente", hum);
+  mqttClient.publish("planta/esp32/luz", l);
+  mqttClient.publish("planta/esp32/humedadSuelo", humSuelo);
+  mqttClient.publish("planta/esp32/luzUV", uv);
 
 }
 
 void setup() {
 
-  Serial.begin(115200);
-  t=millis();
+  Serial.begin(9600);
 
-  pinMode(32,OUTPUT);
-  dht.begin();
+  pinMode(33, OUTPUT);
+  pinMode(25, OUTPUT);
+  pinMode(26, OUTPUT);
+  dht11.begin();
 
-  conectarWiFi();
+ // conectarWiFi();
 
-  mqttClient.setServer(
-    MQTT_SERVER,
-    MQTT_PORT
-  );
+ // mqttClient.setServer(
+  //  MQTT_SERVER,
+  //  MQTT_PORT);
 }
 
 void loop() {
-  t=millis();
 
   // Si se pierde WiFi, volver a conectarse.
-  if (WiFi.status() != WL_CONNECTED) {
-    conectarWiFi();
-  }
+  //if (WiFi.status() != WL_CONNECTED) {
+  //  conectarWiFi();
+  //}
 
   // Si se pierde MQTT, volver a conectarse.
-  if (!mqttClient.connected()) {
-    conectarMQTT();
-  }
+  //if (!mqttClient.connected()) {
+   // conectarMQTT();
+  //}
 
-  mqttClient.loop();
+  //mqttClient.loop();
 
 
-  // Publicar sensores cada 2 segundos.
+   //Publicar sensores cada 2 segundos.
   if (millis() - ultimoEnvio >= INTERVALO_ENVIO) {
 
     ultimoEnvio = millis();
 
     publicarSensores();
   }
+}
+
+float SensorUv() {
+  int mV = analogReadMilliVolts(LUZUV);
+  float indiceUV = mV / 100.0;
+  if (indiceUV < 0) indiceUV = 0;
+
+  Serial.print("mV: ");
+  Serial.print(mV);
+  Serial.print(" | Indice UV: ");
+  Serial.println(indiceUV, 1);
+  return indiceUV;
+}
+
+float SensorHumedadAmbiente() {
+  float humedadAmb = dht11.readHumidity();
+  Serial.print("Nivel de humedad en ambiente: ");
+  Serial.println(humedadAmb);
+  return humedadAmb;
+}
+
+float SensorTempAmbiente() {
+  float temperatura = dht11.readTemperature();
+  Serial.print("Nivel de temperatura en ambiente: ");
+  Serial.println(temperatura);
+  return temperatura;
+}
+
+float SensorLDR() {
+  int lectura_pin = analogRead(LDR_PIN);
+  luz = (lectura_pin / 4095.0) * 100;   
+  Serial.print("Nivel de luz: ");
+  Serial.println(luz);
+  return luz;
+}
+
+float SensorHumedadSuelo() {
+  int lectura = analogRead(YL69_PIN);
+
+  int porcentaje = map(
+    lectura,
+    valorSeco,
+    valorHumedo,
+    0,
+    100);
+
+  porcentaje = constrain(porcentaje, 0, 100);
+
+  Serial.print("Humedad del suelo: ");
+  Serial.print(porcentaje);
+  Serial.println("%");
+
+  return porcentaje;
 }
