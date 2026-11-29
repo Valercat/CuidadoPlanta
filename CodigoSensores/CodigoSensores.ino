@@ -25,12 +25,15 @@ const char* TOPIC_HUMEDAD_SUELO = "planta/esp32/humedadSuelo";
 const char* TOPIC_LUZ = "planta/esp32/luz";
 const char* TOPIC_LUZ_UV = "planta/esp32/luzUV";
 
+// Topics utilizados para alarmas
+const char* TOPIC_ALARMA_ATENCION = "planta/alarma/atencion";
+const char* TOPIC_ALARMA_CRITICA = "planta/alarma/critica";
 
 // ======================================================
 // CONFIGURACIÓN DE SENSORES
 // ======================================================
 
-//LDR
+//LED RGB
 #define LEDPIN_R 33
 #define LEDPIN_G 25
 #define LEDPIN_B 26
@@ -66,6 +69,9 @@ float luzUV = 0;
 float humedadSuelo = 0;
 float lectura = 0;
 
+bool alarmaAtencion = false;
+bool alarmaCritica = false;
+unsigned long ultimaAlarma = 0;
 
 // ========== UMBRALES Y CONFIGURACIÓN ==========
 const int valorSeco = 3350;
@@ -76,6 +82,9 @@ float SensorHumedadAmbiente();
 float SensorLDR();
 float SensorHumedadSuelo();
 float SensorUv();
+
+void actualizarColor();
+void colorAlarma(int r, int g, int b);
 
 void conectarWiFi() {
 
@@ -115,6 +124,12 @@ void conectarMQTT() {
 
         Serial.println(" conectado");
 
+        //Suscribir alarmas
+        mqttClient.subscribe(TOPIC_ALARMA_ATENCION);
+        mqttClient.subscribe(TOPIC_ALARMA_CRITICA);
+
+        Serial.println("Suscrito a las alarmas MQTT");
+
       } else {
 
         Serial.print(" error, rc=");
@@ -123,6 +138,20 @@ void conectarMQTT() {
       }
     }
   }
+}
+
+void recibirMensaje(char* topic, byte* payload, unsigned int length) {
+  bool activa = (length > 0 && payload[0] == '1');
+
+  if (strcmp(topic, TOPIC_ALARMA_ATENCION) == 0){
+    alarmaAtencion = activa;
+  } 
+  else if (strcmp(topic, TOPIC_ALARMA_CRITICA) == 0){
+    alarmaCritica = activa;
+  } 
+
+  ultimaAlarma = millis();
+  actualizarColor();
 }
 
 // ======================================================
@@ -143,7 +172,6 @@ void publicarSensores() {
   Serial.println(luz);
   Serial.println(humedadSuelo);
   Serial.println(luzUv);
-  digitalWrite(LEDPIN, HIGH);
   Serial.println(analogRead(LUZUV));
 
   //Variables a las que se les asignara el dato de cada sensor
@@ -172,32 +200,40 @@ void setup() {
 
   Serial.begin(9600);
 
-  pinMode(33, OUTPUT);
-  pinMode(25, OUTPUT);
-  pinMode(26, OUTPUT);
+  pinMode(LEDPIN_R, OUTPUT);
+  pinMode(LEDPIN_G, OUTPUT);
+  pinMode(LEDPIN_B, OUTPUT);
   dht11.begin();
 
- // conectarWiFi();
+  conectarWiFi();
 
- // mqttClient.setServer(
-  //  MQTT_SERVER,
-  //  MQTT_PORT);
+  mqttClient.setServer(
+    MQTT_SERVER,
+    MQTT_PORT
+  );
+
+  mqttClient.setCallback(recibirMensaje);
 }
 
 void loop() {
 
   // Si se pierde WiFi, volver a conectarse.
-  //if (WiFi.status() != WL_CONNECTED) {
-  //  conectarWiFi();
-  //}
+  if (WiFi.status() != WL_CONNECTED) {
+    conectarWiFi();
+  }
 
   // Si se pierde MQTT, volver a conectarse.
-  //if (!mqttClient.connected()) {
-   // conectarMQTT();
-  //}
+  if (!mqttClient.connected()) {
+    conectarMQTT();
+  }
 
-  //mqttClient.loop();
+  mqttClient.loop();
 
+  if ((alarmaAtencion || alarmaCritica) && millis() - ultimaAlarma > 10000) {
+    alarmaAtencion = false;
+    alarmaCritica = false;
+    actualizarColor();
+  }
 
    //Publicar sensores cada 2 segundos.
   if (millis() - ultimoEnvio >= INTERVALO_ENVIO) {
@@ -259,4 +295,16 @@ float SensorHumedadSuelo() {
   Serial.println("%");
 
   return porcentaje;
+}
+
+void actualizarColor() {
+  if (alarmaCritica) colorAlarma(HIGH, LOW, LOW);          // rojo
+  else if (alarmaAtencion) colorAlarma(HIGH, HIGH, LOW);   // amarillo
+  else colorAlarma(LOW, LOW, LOW);                         // apagado
+}
+
+void colorAlarma(int r, int g, int b) {
+  digitalWrite(LEDPIN_R, r);
+  digitalWrite(LEDPIN_G, g);
+  digitalWrite(LEDPIN_B, b);
 }
