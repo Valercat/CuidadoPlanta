@@ -20,6 +20,6 @@ object SensorConfig {
     const val TOPIC_ALARMA_ATENCION = "planta/alarma/atencion"
     const val TOPIC_ALARMA_CRITICA = "planta/alarma/critica"
 
-    // Conversion de porcentaje a valor normal, si no, cambiarlo despues
-    const val UV_PERCENT_TO_UVI = 0.33f
+    // Corroborar
+    const val UV_PERCENT_TO_UVI = 1f
 }
