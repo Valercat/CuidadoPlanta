@@ -188,11 +188,11 @@ void publicarSensores() {
   dtostrf(humedadSuelo, 6, 2, humSuelo);
   dtostrf(luzUv, 6, 2, uv);
 
-  mqttClient.publish("planta/esp32/temperatura", temp);
-  mqttClient.publish("planta/esp32/humedadAmbiente", hum);
-  mqttClient.publish("planta/esp32/luz", l);
-  mqttClient.publish("planta/esp32/humedadSuelo", humSuelo);
-  mqttClient.publish("planta/esp32/luzUV", uv);
+  mqttClient.publish(TOPIC_TEMPERATURA, temp);
+  mqttClient.publish(TOPIC_HUMEDAD, hum);
+  mqttClient.publish(TOPIC_LUZ, l);
+  mqttClient.publish(TOPIC_HUMEDAD_SUELO, humSuelo);
+  mqttClient.publish(TOPIC_LUZ_UV, uv);
 
 }
 
@@ -200,6 +200,7 @@ void setup() {
 
   Serial.begin(9600);
 
+  pinMode(LDR_PIN,INPUT);
   pinMode(LEDPIN_R, OUTPUT);
   pinMode(LEDPIN_G, OUTPUT);
   pinMode(LEDPIN_B, OUTPUT);
